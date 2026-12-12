@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>質問ゼロのセルフレジ（デモ）</title>
+<style>
+:root{--ok:#1a7f37;--warn:#b45309;--err:#b91c1c;--info:#1d4ed8;--help:#7e22ce;--hold:#0f766e;--bg:#f6f3ec;--ink:#111}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif;background:#e5e5e5;color:var(--ink)}
+button{font-family:inherit;cursor:pointer;color:inherit}
+.top{background:#111;color:#fff;padding:10px 14px}
+.top h1{margin:0;font-size:18px}
+.top p{margin:4px 0 0;font-size:13px;color:#ccc;line-height:1.5}
+.demo{background:#2b2b2b;color:#eee;padding:8px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px}
+.demo button{font-size:13px;padding:6px 10px;border-radius:8px;border:1px solid #666;background:#444;color:#fff}
+.demo button.on{background:#b45309;border-color:#fbbf24}
+.tabs{display:none}
+.wrap{display:grid;grid-template-columns:minmax(0,3fr) minmax(320px,2fr);gap:12px;padding:12px;align-items:start}
+.panel{background:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.plabel{font-size:12px;padding:6px 12px;background:#555;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.plabel button{font-size:12px;padding:4px 8px;border-radius:6px;border:1px solid #999;background:#666;color:#fff}
+@media (max-width:900px){
+ .tabs{display:flex;position:sticky;top:0;z-index:5;background:#e5e5e5;padding:8px 12px 0;gap:8px}
+ .tabs button{flex:1;padding:12px 6px;font-size:16px;font-weight:bold;border-radius:12px 12px 0 0;border:none;background:#cfcfcf;position:relative}
+ .tabs button.on{background:#fff}
+ .badge{position:absolute;top:4px;right:8px;background:var(--err);color:#fff;border-radius:99px;font-size:12px;padding:1px 7px}
+ .wrap{grid-template-columns:1fr;padding:0 12px 12px}
+ .wrap .panel.hide{display:none}
+ .panel{border-top-left-radius:0;border-top-right-radius:0}
+}
+/* お客さま画面 */
+#cust{background:var(--bg);font-size:20px;position:relative;min-height:560px}
+#cust.slow{font-size:27px}
+.steps{display:flex;gap:6px;padding:12px 14px 0}
+.steps div{flex:1;text-align:center;padding:8px 4px;border-radius:10px;background:#e7e0d1;color:#6b6250;font-weight:bold;font-size:.8em}
+.steps div.now{background:#111;color:#fff}
+.steps div.done{background:#c8e6c9;color:#1b5e20}
+.now-do{margin:12px 14px 0;padding:14px 16px;background:#fff;border:4px solid #111;border-radius:14px;font-weight:bold;font-size:1.15em;line-height:1.5}
+.now-do small{display:block;font-size:.65em;color:#444;font-weight:normal}
+.cbody{padding:12px 14px 16px;display:flex;flex-direction:column;gap:12px}
+.machine{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#3a3a3a;border-radius:12px;padding:8px}
+.zone{background:#555;color:#ccc;border-radius:8px;padding:6px 4px;text-align:center;font-size:.6em;line-height:1.3}
+.zone .em{font-size:1.7em;display:block}
+.zone.lit{background:#fde047;color:#111;animation:blink 1s infinite}
+@keyframes blink{0%,100%{box-shadow:0 0 16px #fde047}50%{box-shadow:0 0 2px #fde047}}
+.mlabel{font-size:.6em;color:#555;margin-bottom:-6px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.item{font-size:.7em;padding:8px 4px;border-radius:12px;border:3px dashed #b8ad97;background:#fff;text-align:center;min-height:64px}
+.item .em{font-size:1.9em;display:block}
+.msg{border-radius:12px;padding:12px 14px;font-weight:bold;line-height:1.5}
+.msg.ok{background:#e8f5e9;border:3px solid var(--ok)}
+.msg.info{background:#e0ecff;border:3px solid var(--info)}
+.msg.warn{background:#fff3e0;border:3px solid var(--warn)}
+.msg.err{background:#fde8e8;border:3px solid var(--err)}
+.msg .btn{margin-top:8px;width:100%}
+.cart{background:#fff;border-radius:12px;padding:6px 14px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #eee;gap:8px}
+.row:last-child{border-bottom:none}
+.tag{font-size:.6em;padding:2px 8px;border-radius:99px;background:#ffedd5;color:#9a3412;margin-left:6px;white-space:nowrap}
+.tag.ok{background:#dcfce7;color:#166534}
+.total{text-align:right;font-size:1.4em;font-weight:bold}
+.btns{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+.btn{font-size:1em;font-weight:bold;padding:.6em .5em;border-radius:14px;border:3px solid #333;background:#fff;color:#111;min-height:64px;line-height:1.3}
+.btn.primary{background:var(--ok);border-color:var(--ok);color:#fff;font-size:1.15em}
+.btn small{display:block;font-size:.6em;font-weight:normal}
+.pulse{animation:pulse 1.3s infinite}
+#cust.slow .pulse{animation-duration:.9s}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(26,127,55,.8)}50%{box-shadow:0 0 0 14px rgba(26,127,55,0)}}
+.payacts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;border-radius:14px}
+.payact{background:#fff;border:3px solid #333;border-radius:14px;padding:12px 6px;font-weight:bold;font-size:.85em;text-align:center}
+.payact .em{font-size:1.8em;display:block}
+.payact small{display:block;font-weight:normal;font-size:.8em}
+.big-total{text-align:center;font-size:1.8em;font-weight:bold}
+.center{text-align:center}
+.sheet{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:20}
+.sheet .in{background:#fff;width:100%;border-radius:18px 18px 0 0;padding:16px;display:flex;flex-direction:column;gap:10px}
+.qr{display:grid;grid-template-columns:repeat(21,7px);width:max-content;margin:4px auto;border:8px solid #fff;outline:2px solid #ddd}
+.qr i{width:7px;height:7px;display:block}
+.code{font-size:2.2em;font-weight:bold;letter-spacing:.1em;text-align:center}
+/* 店員タブレット */
+#staff{font-size:16px;background:#fafafa;position:relative;min-height:420px}
+.shead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #ddd}
+.shead h2{margin:0;font-size:20px}
+.langs{display:flex;gap:4px;flex-wrap:wrap}
+.langs button{font-size:13px;padding:6px 9px;border-radius:8px;border:2px solid #bbb;background:#fff}
+.langs button.on{border-color:var(--info);background:#e0ecff;font-weight:bold}
+.sbody{padding:12px;display:flex;flex-direction:column;gap:10px}
+.alert{background:#fff;border-radius:12px;border-left:12px solid #999;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.alert.age{border-color:var(--warn)}.alert.scan{border-color:var(--info)}.alert.pay{border-color:var(--err)}.alert.help{border-color:var(--help)}.alert.held{border-color:var(--hold)}
+.atop{display:flex;gap:10px;align-items:center}
+.aic{font-size:36px;line-height:1}
+.at{font-weight:bold;font-size:18px;line-height:1.6}
+.am{font-size:14px;color:#444;line-height:1.6}
+.late{color:var(--err);font-weight:bold}
+.guide-t{font-size:12px;color:#555;margin-top:8px}
+.guide{margin:4px 0 0;padding:8px 10px 8px 30px;background:#f3f4f6;border-radius:8px;font-size:15px;line-height:1.8}
+.abtns{display:flex;gap:8px;margin-top:10px}
+.abtns button{flex:1;font-size:20px;font-weight:bold;padding:12px;border-radius:10px;border:none;color:#fff;min-height:54px}
+.b-ok{background:var(--ok)}.b-ng{background:#6b7280}
+.none{color:#666;text-align:center;padding:24px 0;line-height:1.8}
+.sec{font-weight:bold;color:#333;margin-top:6px;line-height:1.8}
+ruby rt{font-size:.55em}
+.confirm{position:absolute;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}
+.confirm .in{background:#fff;border-radius:14px;padding:18px;width:100%;max-width:380px;font-size:18px;line-height:1.8}
+/* 効果のレポート */
+.report{margin:0 12px 16px;background:#fff;border-radius:16px;padding:12px 16px;font-size:14px}
+.report h3{margin:0 0 8px;font-size:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.kpi{background:#f4f4f5;border-radius:10px;padding:8px 10px}
+.kpi b{display:block;font-size:22px}
+.note{font-size:12px;color:#555;margin-top:8px;line-height:1.6}
+@media (max-width:900px){
+ .btns{grid-template-columns:1fr 1fr}
+ .btns .primary{grid-column:1/-1}
+ #cust.slow .steps div{font-size:.6em}
+ #cust.slow .machine .zone{font-size:.5em}
+}
+</style>
+</head>
+<body>
+<header class="top">
+ <h1>質問ゼロのセルフレジ（デモ）</h1>
+ <p>セルフレジに慣れていない高齢者と、外国人の店員のためのデモです。商品をタップすると「台に置いた」ことになります。8秒操作しないと、自動で「ゆっくりモード」になります。</p>
+</header>
+<div class="demo" id="demo"></div>
+<nav class="tabs" id="tabs"></nav>
+<main class="wrap">
+ <section class="panel" id="custPanel"><div class="plabel"><span>お客さま画面（レジ1）</span><span id="custTools"></span></div><div id="cust"></div></section>
+ <section class="panel" id="staffPanel"><div class="plabel"><span>店員タブレット</span></div><div id="staff"></div></section>
+</main>
+<section class="report" id="report"></section>
+
+<script>
+const PRODUCTS=[
+ {id:'onigiri',name:'おにぎり',em:'🍙',price:150},
+ {id:'bento',name:'お弁当',em:'🍱',price:520},
+ {id:'tea',name:'お茶',em:'🍵',price:140},
+ {id:'bread',name:'パン',em:'🥐',price:180},
+ {id:'milk',name:'牛乳',em:'🥛',price:210},
+ {id:'beer',name:'ビール',em:'🍺',price:250,age:true},
+ {id:'bag',name:'レジ袋',em:'🛍️',price:5},
+];
+const NAMES={
+ ja:{onigiri:'おにぎり',bento:'お<ruby>弁当<rt>べんとう</rt></ruby>',tea:'お<ruby>茶<rt>ちゃ</rt></ruby>',bread:'パン',milk:'<ruby>牛乳<rt>ぎゅうにゅう</rt></ruby>',beer:'ビール',bag:'レジ<ruby>袋<rt>ぶくろ</rt></ruby>'},
+ en:{onigiri:'Rice ball',bento:'Bento',tea:'Tea',bread:'Bread',milk:'Milk',beer:'Beer',bag:'Plastic bag'},
+ vi:{onigiri:'Cơm nắm',bento:'Cơm hộp',tea:'Trà',bread:'Bánh mì',milk:'Sữa',beer:'Bia',bag:'Túi nilon'},
+ zh:{onigiri:'饭团',bento:'便当',tea:'茶',bread:'面包',milk:'牛奶',beer:'啤酒',bag:'塑料袋'},
+};
+const LANG_LABEL={ja:'やさしい日本語',en:'English',vi:'Tiếng Việt',zh:'中文'};
+const L={
+ ja:{
+  title:'<ruby>呼<rt>よ</rt></ruby>び<ruby>出<rt>だ</rt></ruby>し',
+  none:'いま <ruby>呼<rt>よ</rt></ruby>び<ruby>出<rt>だ</rt></ruby>しは ありません',
+  reg:'レジ',
+  age:'お<ruby>酒<rt>さけ</rt></ruby>・たばこ　<ruby>年齢<rt>ねんれい</rt></ruby>チェック',
+  ageG:['お<ruby>客<rt>きゃく</rt></ruby>さんの <ruby>顔<rt>かお</rt></ruby>を <ruby>見<rt>み</rt></ruby>る','20さい<ruby>以上<rt>いじょう</rt></ruby>なら OK を <ruby>押<rt>お</rt></ruby>す'],
+  scan:'よめない <ruby>商品<rt>しょうひん</rt></ruby>',
+  scanG:['<ruby>商品<rt>しょうひん</rt></ruby>を たしかめる','<ruby>正<rt>ただ</rt></ruby>しければ OK を <ruby>押<rt>お</rt></ruby>す'],
+  pay:'しはらい エラー',
+  payG:['レジに <ruby>行<rt>い</rt></ruby>く','ほかの <ruby>払<rt>はら</rt></ruby>いかたを <ruby>教<rt>おし</rt></ruby>える'],
+  help:'お<ruby>客<rt>きゃく</rt></ruby>さんが こまっています',
+  helpG:['レジに <ruby>行<rt>い</rt></ruby>く','<ruby>終<rt>お</rt></ruby>わったら OK を <ruby>押<rt>お</rt></ruby>す'],
+  ok:'OK',ng:'やめる',
+  held:'あとで <ruby>会計<rt>かいけい</rt></ruby>する お<ruby>客<rt>きゃく</rt></ruby>さん',
+  checkout:'<ruby>会計<rt>かいけい</rt></ruby>した',
+  wait:'{n}<ruby>秒<rt>びょう</rt></ruby> まっています',
+  confirmNg:'この お<ruby>酒<rt>さけ</rt></ruby>を <ruby>売<rt>う</rt></ruby>りませんか？<br>もとに もどせません。',
+  yes:'はい',no:'いいえ',
+  first:'はじめての <ruby>人<rt>ひと</rt></ruby>へ：やること',
+ },
+ en:{
+  title:'Calls',none:'No calls right now',reg:'Register',
+  age:'Age check: alcohol / tobacco',ageG:["Look at the customer's face",'If 20 or older, press OK'],
+  scan:"Item can't be scanned",scanG:['Check the item','If correct, press OK'],
+  pay:'Payment error',payG:['Go to the register','Show another way to pay'],
+  help:'Customer needs help',helpG:['Go to the register','When done, press OK'],
+  ok:'OK',ng:'Cancel',held:'Customers paying later',checkout:'Paid',wait:'Waiting {n}s',
+  confirmNg:"Don't sell this item?<br>This can't be undone.",yes:'Yes',no:'No',first:'First time? Steps:',
+ },
+ vi:{
+  title:'Yêu cầu',none:'Hiện không có yêu cầu nào',reg:'Quầy',
+  age:'Kiểm tra tuổi: rượu bia / thuốc lá',ageG:['Nhìn mặt khách hàng','Nếu từ 20 tuổi trở lên, bấm OK'],
+  scan:'Không quét được sản phẩm',scanG:['Kiểm tra sản phẩm','Nếu đúng, bấm OK'],
+  pay:'Lỗi thanh toán',payG:['Đi đến quầy','Hướng dẫn cách trả tiền khác'],
+  help:'Khách hàng cần giúp đỡ',helpG:['Đi đến quầy','Xong thì bấm OK'],
+  ok:'OK',ng:'Hủy',held:'Khách thanh toán sau',checkout:'Đã thanh toán',wait:'Đã chờ {n} giây',
+  confirmNg:'Không bán sản phẩm này?<br>Không thể hoàn tác.',yes:'Có',no:'Không',first:'Lần đầu? Các bước:',
+ },
+ zh:{
+  title:'呼叫',none:'目前没有呼叫',reg:'收银台',
+  age:'年龄确认：酒 / 烟',ageG:['看顾客的脸','满20岁就按OK'],
+  scan:'无法扫描的商品',scanG:['确认商品','正确就按OK'],
+  pay:'支付错误',payG:['去收银台','告诉顾客其他支付方式'],
+  help:'顾客需要帮助',helpG:['去收银台','完成后按OK'],
+  ok:'OK',ng:'取消',held:'稍后结账的顾客',checkout:'已结账',wait:'已等待 {n} 秒',
+  confirmNg:'不出售这个商品吗？<br>无法撤销。',yes:'是',no:'否',first:'第一次？步骤：',
+ },
+};
+// 今やること（1つだけ）
+const DO={
+ idle:['商品を 台に 置いてください','置くと 自動で 始まります'],
+ scan:['ほかの商品も 台に 置いてください','終わったら 緑の「払う」を 押してください'],
+ pay:['お金を入れるか、カード・スマホを かざしてください','どれでも そのまま 使えます'],
+ done:['お釣りと レシートを お取りください','ありがとうございました'],
+ held:['この番号を 店員に 見せてください','有人レジで 続きが できます'],
+};
+// レジ本体のどこを光らせるか
+const LIT={idle:['scan'],scan:['scan'],pay:['card','cash'],done:['out'],held:[]};
+
+const S={step:'idle',cart:[],msg:null,failScan:false,failPay:false,myna:false,scanRetry:null,
+ alerts:[],held:[],slow:false,voice:true,lang:'ja',uid:1,seen:{},tab:'cust',sheet:false,confirm:null,
+ txStart:0,cash:0,points:false,result:null,heldCode:null,
+ stats:{tx:0,calls:0,holds:0,slows:0,times:[]}};
+let idleAt=Date.now(),resetTimer=null;
+
+const $=s=>document.querySelector(s);
+const P=id=>PRODUCTS.find(p=>p.id===id);
+const yen=n=>n.toLocaleString()+'円';
+const sum=c=>c.reduce((s,l)=>s+P(l.id).price,0);
+const total=()=>sum(S.cart);
+const T=(k,v)=>{const s=L[S.lang][k];return typeof s==='string'&&v?s.replace('{n}',v.n):s;};
+const strip=h=>h.replace(/<rt>.*?<\/rt>/g,'').replace(/<[^>]+>/g,'');
+
+function speak(t){
+ if(!S.voice||!('speechSynthesis' in window))return;
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(strip(t));u.lang='ja-JP';u.rate=S.slow?0.8:0.95;speechSynthesis.speak(u);}catch(e){}
+}
+function say(kind,text,extra){S.msg=Object.assign({kind,text},extra||{});speak(text);}
+function go(step){S.step=step;idleAt=Date.now();speak(DO[step][0]+'。'+DO[step][1]);}
+function addAlert(a){a.id=S.uid++;a.t=Date.now();a.reg=a.reg||1;S.alerts.push(a);S.stats.calls++;}
+function helpLeft(){const a=S.alerts.find(a=>a.reg===1&&a.type==='help');return a?Math.max(5,30-Math.round((Date.now()-a.t)/1000)):0;}
+function setSlow(on){S.slow=on;if(on){S.stats.slows++;speak(DO[S.step][0]+'。光っている ところを 押してください');}}
+
+/* ---------- お客さまの操作 ---------- */
+function place(id){
+ const p=P(id);
+ if(S.step==='idle'){S.step='scan';S.txStart=Date.now();}   // 「始める」ボタンなし：置いたら始まる
+ if(S.failScan){
+  if(S.scanRetry===id){S.failScan=false;S.scanRetry=null;addAlert({type:'scan',item:id});say('info','店員に 知らせました。続けて どうぞ');}
+  else{S.scanRetry=id;say('err','もう一度 置いてください');}
+  return render();
+ }
+ S.scanRetry=null;
+ const line={uid:S.uid++,id};
+ if(p.age&&!S.myna){line.pending=true;S.cart.push(line);addAlert({type:'age',item:id,line:line.uid});say('info','お酒は 店員が 確認します。続けて どうぞ');}
+ else if(p.age){line.ok=true;S.cart.push(line);say('ok','マイナカードで 確認ずみ　'+p.name+'　'+yen(p.price));}
+ else{S.cart.push(line);say('ok',p.name+'　'+yen(p.price));}
+ render();
+}
+function undo(){
+ const l=S.cart.pop();if(!l)return;
+ S.alerts=S.alerts.filter(a=>a.line!==l.uid);
+ if(!S.cart.length){S.step='idle';S.msg=null;}else say('info',P(l.id).name+'を 取り消しました');
+ render();
+}
+function toPay(){
+ if(!S.cart.length)return;
+ if(S.cart.some(l=>l.pending)){
+  const a=S.alerts.find(a=>a.reg===1&&a.type==='age');
+  const left=a?Math.max(5,30-Math.round((Date.now()-a.t)/1000)):30;
+  say('warn','店員が お酒を 確認中です。あと 約'+left+'秒');return render();
+ }
+ S.msg=null;S.cash=0;go('pay');render();
+}
+function payBy(m){   // 支払い方法を選ぶ画面はない：入れた・かざしたもので自動判別
+ if(m==='point'){S.points=true;say('ok','ポイントが つきます');return render();}
+ if(S.failPay&&m!=='cash'){S.failPay=false;addAlert({type:'pay'});say('err','このカードは 使えません。お金でも 払えます');return render();}
+ if(m==='cash'){S.cash+=1000;if(S.cash<total()){say('info','あと '+yen(total()-S.cash)+' 入れてください');return render();}}
+ finish(m);
+}
+function finish(m){
+ const t=total();
+ S.result={method:m,total:t,change:m==='cash'?S.cash-t:0,points:S.points};
+ S.stats.tx++;S.stats.times.push((Date.now()-S.txStart)/1000);
+ S.alerts=S.alerts.filter(a=>!(a.reg===1&&(a.type==='pay'||a.type==='help')));
+ S.msg=null;go('done');render();
+ clearTimeout(resetTimer);resetTimer=setTimeout(nextCustomer,8000);
+}
+function callHelp(){
+ S.sheet=false;
+ if(!S.alerts.some(a=>a.reg===1&&a.type==='help'))addAlert({type:'help'});
+ say('info','店員が 来ます。あと 約30秒',{help:true});render();
+}
+function hold(){   // 列をゆずる：番号を持って有人レジへ
+ S.sheet=false;
+ if(!S.cart.length){say('info','商品は まだ ありません');return render();}
+ const code=String(1000+Math.floor(Math.random()*9000));
+ S.held.push({code,cart:S.cart.slice(),t:Date.now()});S.stats.holds++;S.heldCode=code;
+ S.alerts=S.alerts.filter(a=>a.reg!==1);S.cart=[];S.msg=null;go('held');render();
+ clearTimeout(resetTimer);resetTimer=setTimeout(nextCustomer,12000);
+}
+function nextCustomer(){
+ clearTimeout(resetTimer);
+ Object.assign(S,{cart:[],msg:null,cash:0,points:false,result:null,scanRetry:null,slow:false,sheet:false,heldCode:null,step:'idle'});
+ S.alerts=S.alerts.filter(a=>a.reg!==1);idleAt=Date.now();render();
+}
+
+/* ---------- 店員の操作 ---------- */
+function resolve(id,ok){
+ const a=S.alerts.find(x=>x.id===id);if(!a)return;
+ if(a.type==='age'&&!ok){S.confirm={id};return render();}   // 元に戻せない操作は確認する
+ doResolve(id,ok);
+}
+function doResolve(id,ok){
+ const a=S.alerts.find(x=>x.id===id);if(!a)return;
+ S.alerts=S.alerts.filter(x=>x.id!==id);S.seen[a.type]=true;
+ if(a.reg===1){
+  if(a.type==='age'){
+   const l=S.cart.find(l=>l.uid===a.line);
+   if(l){if(ok){l.pending=false;l.ok=true;say('ok','店員が 確認しました');}
+         else{S.cart=S.cart.filter(x=>x!==l);say('warn','お酒は 今回 買えません');}}
+  }
+  if(a.type==='scan'&&ok){S.cart.push({uid:S.uid++,id:a.item});say('ok','店員が '+P(a.item).name+'を 入れました');}
+  if(a.type==='help'||a.type==='pay')say('ok','店員が 対応しました');
+ }
+ render();
+}
+
+/* ---------- 表示 ---------- */
+function qr(code){
+ let seed=+code;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;let h='';
+ for(let y=0;y<21;y++)for(let x=0;x<21;x++){
+  const fp=[[0,0],[14,0],[0,14]].find(([a,b])=>x>=a&&x<a+7&&y>=b&&y<b+7);let on;
+  if(fp){const dx=x-fp[0],dy=y-fp[1];on=dx===0||dx===6||dy===0||dy===6||(dx>=2&&dx<=4&&dy>=2&&dy<=4);}else on=rnd()>.5;
+  h+=`<i style="background:${on?'#000':'#fff'}"></i>`;
+ }
+ return `<div class="qr" aria-label="QRコード（デモ）">${h}</div>`;
+}
+function msgHtml(){
+ if(!S.msg)return '';
+ let t=S.msg.text;
+ if(S.msg.help)t='店員が 来ます。あと 約<span id="helpLeft">'+helpLeft()+'</span>秒';
+ const retry=S.scanRetry&&S.msg.kind==='err'?`<button class="btn pulse" data-a="place" data-id="${S.scanRetry}">もう一度 置く</button>`:'';
+ return `<div class="msg ${S.msg.kind}">${t}${retry}</div>`;
+}
+function renderCust(){
+ const st=S.step,c=$('#cust');c.className=S.slow?'slow':'';
+ const idx={idle:0,scan:0,pay:1,done:2,held:-1}[st];
+ const steps=['① 置く','② 払う','③ 受け取る'].map((s,i)=>`<div class="${i===idx?'now':(i<idx?'done':'')}">${s}</div>`).join('');
+ const zones=[['scan','🟦','置く台'],['card','💳','カード・スマホ'],['cash','💴','お金'],['out','🧾','お釣り・レシート']]
+  .map(([k,e,n])=>`<div class="zone ${LIT[st].includes(k)?'lit':''}"><span class="em">${e}</span>${n}</div>`).join('');
+ let b='';
+ if(st==='idle'||st==='scan'){
+  b+=`<div class="mlabel">（デモ）商品をタップ ＝ 台に置く</div><div class="shelf">${PRODUCTS.map(p=>`<button class="item ${st==='idle'&&S.slow?'pulse':''}" data-a="place" data-id="${p.id}"><span class="em">${p.em}</span>${p.name}<br>${yen(p.price)}</button>`).join('')}</div>`;
+  b+=msgHtml();
+  if(st==='scan'){
+   b+=`<div class="cart">${S.cart.map(l=>{const p=P(l.id);return `<div class="row"><span>${p.em} ${p.name}${l.pending?'<span class="tag">店員が確認中</span>':''}${l.ok?'<span class="tag ok">確認ずみ</span>':''}</span><span>${yen(p.price)}</span></div>`;}).join('')}</div>`;
+   b+=`<div class="total">合計 ${yen(total())}</div>`;
+   b+=`<div class="btns"><button class="btn primary pulse" data-a="pay">払う ▶</button><button class="btn" data-a="undo">↩ 1つ<br>戻す</button><button class="btn" data-a="sheet">🙋 こまった<br>とき</button></div>`;
+  }
+ }else if(st==='pay'){
+  b+=`<div class="big-total">${yen(total())}</div>`+(S.cash?`<div class="center">入れたお金 ${yen(S.cash)}</div>`:'')+msgHtml();
+  b+=`<div class="mlabel">（デモ）タップ ＝ お金を入れる・かざす</div><div class="payacts pulse">`+
+   `<button class="payact" data-a="by" data-v="cash"><span class="em">💴</span>1,000円を 入れる</button>`+
+   `<button class="payact" data-a="by" data-v="card"><span class="em">💳</span>カードを かざす</button>`+
+   `<button class="payact" data-a="by" data-v="phone"><span class="em">📱</span>スマホを かざす</button>`+
+   `<button class="payact" data-a="by" data-v="point"><span class="em">🎫</span>ポイントカード<small>あれば かざすだけ</small></button></div>`;
+  b+=`<div class="btns" style="grid-template-columns:1fr 1fr"><button class="btn" data-a="back">◀ 商品に もどる</button><button class="btn" data-a="sheet">🙋 こまったとき</button></div>`;
+ }else if(st==='done'){
+  const r=S.result,mn={cash:'お金',card:'カード',phone:'スマホ'}[r.method];
+  b+=`<div class="center" style="font-size:2.6em">✅</div><div class="big-total">${yen(r.total)}（${mn}）</div>`+
+   (r.change?`<div class="msg info">お釣り ${yen(r.change)} は 下から 出ます</div>`:'')+
+   `<div class="msg info">レシートは 右から 出ます${r.points?'<br>ポイントも つきました':''}</div><button class="btn" data-a="next">次の方へ</button>`;
+ }else if(st==='held'){
+  b+=`<div class="code">No. ${S.heldCode}</div>${qr(S.heldCode)}<div class="msg info">商品は そのまま 持って、有人レジへ どうぞ。<br>このレジは 次の方が 使えます。</div><button class="btn" data-a="next">次の方へ</button>`;
+ }
+ const sheet=S.sheet?`<div class="sheet" data-a="closeSheet"><div class="in"><b>どちらに しますか？</b>`+
+  `<button class="btn" data-a="help">🙋 店員を 呼ぶ<small>その場で 待ちます</small></button>`+
+  `<button class="btn" data-a="hold">⏸ あとで 続ける<small>番号を持って 有人レジへ。後ろの方に ゆずれます</small></button>`+
+  `<button class="btn" data-a="closeSheet">とじる</button></div></div>`:'';
+ c.innerHTML=`<div class="steps">${steps}</div><div class="now-do">${DO[st][0]}<small>${DO[st][1]}</small></div><div class="cbody"><div class="machine" aria-label="レジ本体のランプ">${zones}</div>${b}</div>${sheet}`;
+ $('#custTools').innerHTML=`<button data-a="slow">🔍 ゆっくり：${S.slow?'ON':'OFF'}</button> <button data-a="voice">${S.voice?'🔊 音声：ON':'🔇 音声：OFF'}</button>`;
+}
+function renderStaff(){
+ const langs=Object.keys(LANG_LABEL).map(k=>`<button data-a="lang" data-v="${k}" class="${S.lang===k?'on':''}">${LANG_LABEL[k]}</button>`).join('');
+ const icon={age:'🍺',scan:'📦',pay:'💳',help:'🙋'};
+ const alerts=[...S.alerts].sort((a,b)=>a.t-b.t).map(a=>{
+  const item=a.item?`<div class="am">${P(a.item).em} ${NAMES[S.lang][a.item]}${S.lang!=='ja'?'（'+P(a.item).name+'）':''}</div>`:'';
+  const guide=!S.seen[a.type]?`<div class="guide-t">${T('first')}</div><ol class="guide">${T(a.type+'G').map(x=>`<li>${x}</li>`).join('')}</ol>`:'';
+  const two=a.type==='age'||a.type==='scan';
+  return `<div class="alert ${a.type}"><div class="atop"><div class="aic">${icon[a.type]}</div><div><div class="at">${T(a.type)}</div>`+
+   `<div class="am">${T('reg')} ${a.reg} ・ <span class="el" data-t="${a.t}"></span></div>${item}</div></div>${guide}`+
+   `<div class="abtns"><button class="b-ok" data-a="ok" data-id="${a.id}">✓ ${T('ok')}</button>${two?`<button class="b-ng" data-a="ng" data-id="${a.id}">✕ ${T('ng')}</button>`:''}</div></div>`;
+ }).join('');
+ const held=S.held.map(h=>`<div class="alert held"><div class="atop"><div class="aic">⏸</div><div><div class="at">No. ${h.code}</div>`+
+  `<div class="am">${h.cart.map(l=>P(l.id).em).join(' ')} ・ ¥${sum(h.cart).toLocaleString()}</div></div></div>`+
+  `<div class="abtns"><button class="b-ok" data-a="checkout" data-code="${h.code}">✓ ${T('checkout')}</button></div></div>`).join('');
+ const confirm=S.confirm?`<div class="confirm"><div class="in">${T('confirmNg')}<div class="abtns"><button class="b-ng" data-a="confirmYes">${T('yes')}</button><button class="b-ok" data-a="confirmNo">${T('no')}</button></div></div></div>`:'';
+ $('#staff').innerHTML=`<div class="shead"><h2>📟 ${T('title')}</h2><div class="langs">${langs}</div></div><div class="sbody">${alerts||`<div class="none">${T('none')}</div>`}`+
+  (S.held.length?`<div class="sec">⏸ ${T('held')}</div>${held}`:'')+`</div>${confirm}`;
+ tickElapsed();
+}
+function tickElapsed(){
+ document.querySelectorAll('.el').forEach(el=>{const n=Math.round((Date.now()- +el.dataset.t)/1000);el.innerHTML=T('wait',{n});el.classList.toggle('late',n>30);});
+}
+function renderDemo(){
+ $('#demo').innerHTML=`<b>デモ操作：</b>`+
+  `<button data-a="tScan" class="${S.failScan?'on':''}">次の読み取りを失敗させる</button>`+
+  `<button data-a="tPay" class="${S.failPay?'on':''}">次のカード払いを失敗させる</button>`+
+  `<button data-a="tMyna" class="${S.myna?'on':''}">マイナカード登録ずみの客：${S.myna?'ON':'OFF'}</button>`+
+  `<button data-a="reg2">レジ2から呼び出し</button><button data-a="reset">最初から</button>`;
+}
+function renderTabs(){
+ const n=S.alerts.length+S.held.length;
+ $('#tabs').innerHTML=`<button data-a="tab" data-v="cust" class="${S.tab==='cust'?'on':''}">お客さま画面</button>`+
+  `<button data-a="tab" data-v="staff" class="${S.tab==='staff'?'on':''}">店員タブレット${n?`<span class="badge">${n}</span>`:''}</button>`;
+ $('#custPanel').classList.toggle('hide',S.tab!=='cust');
+ $('#staffPanel').classList.toggle('hide',S.tab!=='staff');
+}
+function renderReport(){
+ const st=S.stats,avg=st.times.length?Math.round(st.times.reduce((a,b)=>a+b,0)/st.times.length):0;
+ $('#report').innerHTML=`<h3>📊 効果のレポート（店長向け・デモ）</h3><div class="kpis">`+
+  `<div class="kpi">会計の数<b>${st.tx}</b></div><div class="kpi">平均の会計時間<b>${avg}秒</b></div>`+
+  `<div class="kpi">お客さまへの質問<b>0回</b></div><div class="kpi">店員の呼び出し<b>${st.calls}</b></div>`+
+  `<div class="kpi">保留（列をゆずった）<b>${st.holds}</b></div><div class="kpi">ゆっくりモード<b>${st.slows}</b></div></div>`+
+  `<div class="note">実際の導入では、この数字を導入前と比べて「人件費・教育費の削減」と「雰囲気が良くなり売上が上がるか」を確かめます。</div>`;
+}
+function render(){renderDemo();renderTabs();renderCust();renderStaff();renderReport();}
+
+/* ---------- イベント ---------- */
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-a]');if(!el)return;
+ if(el.classList.contains('sheet')&&e.target!==el)return;
+ const a=el.dataset.a,v=el.dataset.v;
+ switch(a){
+  case 'place':S.sheet=false;place(el.dataset.id);break;
+  case 'pay':toPay();break;
+  case 'undo':undo();break;
+  case 'sheet':S.sheet=true;render();break;
+  case 'closeSheet':S.sheet=false;render();break;
+  case 'help':callHelp();break;
+  case 'hold':hold();break;
+  case 'by':payBy(v);break;
+  case 'back':S.msg=null;go('scan');render();break;
+  case 'next':nextCustomer();break;
+  case 'slow':setSlow(!S.slow);render();break;
+  case 'voice':S.voice=!S.voice;if(!S.voice&&'speechSynthesis' in window)speechSynthesis.cancel();render();break;
+  case 'lang':S.lang=v;render();break;
+  case 'ok':resolve(+el.dataset.id,true);break;
+  case 'ng':resolve(+el.dataset.id,false);break;
+  case 'confirmYes':{const id=S.confirm.id;S.confirm=null;doResolve(id,false);}break;
+  case 'confirmNo':S.confirm=null;render();break;
+  case 'checkout':S.held=S.held.filter(h=>h.code!==el.dataset.code);render();break;
+  case 'tScan':S.failScan=!S.failScan;S.scanRetry=null;render();break;
+  case 'tPay':S.failPay=!S.failPay;render();break;
+  case 'tMyna':S.myna=!S.myna;render();break;
+  case 'reg2':{const ty=['age','help','scan'][Math.floor(Math.random()*3)];addAlert({type:ty,reg:2,item:ty==='age'?'beer':(ty==='scan'?'bread':undefined)});render();}break;
+  case 'reset':location.reload();break;
+  case 'tab':S.tab=v;render();window.scrollTo(0,0);break;
+ }
+});
+$('#custPanel').addEventListener('pointerdown',()=>{idleAt=Date.now();});
+const narrow=window.matchMedia('(max-width:900px)');
+setInterval(()=>{
+ const watching=!narrow.matches||S.tab==='cust';
+ const waitingStaff=S.alerts.some(a=>a.reg===1);
+ if((S.step==='scan'||S.step==='pay')&&!S.slow&&!S.sheet&&watching&&!waitingStaff&&Date.now()-idleAt>8000){
+  setSlow(true);S.msg={kind:'info',text:'ゆっくり 案内します。光っている所を 押してください'};render();
+ }
+ tickElapsed();
+ const hl=document.getElementById('helpLeft');if(hl)hl.textContent=helpLeft();
+},1000);
+render();
+</script>
+</body>
+</html>
